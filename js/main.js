@@ -2,7 +2,7 @@ import * as T from '../lib/three.js';
 import {World,Ribbon,U,LOOKS,stepPos} from './world.js';
 import {Post} from './post.js';
 import {A} from './audio.js';
-import {loadDancer,Dancer,Ghosts,L as LT,PALS} from './dancer.js';
+import {loadDancer,Dancer,Ghosts,L as LT,CAST} from './dancer.js?v=20261229a';
 import {MV,mirMove} from './moves.js';
 import {hud,hudSize} from './hud.js';
 import {INK,COL,SONGS} from './theme.js';
@@ -19,13 +19,15 @@ let W=1,H=1,scale=Math.min(devicePixelRatio||1,2),port=true;
 function size(){W=innerWidth;H=innerHeight;port=H>W*.95;const pr=Math.min(scale,Math.sqrt(2.5e6/(W*H)));R.setPixelRatio(pr);R.setSize(W,H,false);post.size(W*pr,H*pr);cam.aspect=W/H;U.px.value=H*pr/900;hudSize()}
 addEventListener('resize',size);size();
 /* ---------- 状態 ---------- */
-const G={mode:'load',song:cl(mem.get('song',0),0,2),lvl:cl(mem.get('lvl',0),0,2),ch:mem.get('ch',0)?1:0,b:0,rich:0,combo:0,notes:[],i:0,auto:Q.has('auto'),pops:[],words:[],trail:[],shot:{az:0,el:.1,d:5.4,ly:1.1},punch:0,flash:0,off:0,offx:0,crewN:0,adj:0,errs:[],data:[]};
+const G={mode:'load',song:cl(mem.get('song',0),0,2),lvl:cl(mem.get('lvl',0),0,2),ch:CAST[mem.get('ch',0)]?mem.get('ch',0):0,b:0,rich:0,combo:0,notes:[],i:0,auto:Q.has('auto'),pops:[],words:[],trail:[],shot:{az:0,el:.1,d:5.4,ly:1.1},punch:0,flash:0,off:0,offx:0,crewN:0,adj:0,errs:[],data:[]};
 const V=new T.Vector3(),col=new T.Color();
 let D=[],lead,crew=[],ghosts,ribs=[];
 const SLOT=[[-1,1.18],[-1,-1.18],[0,.72],[0,-.72],[1,1.5],[1,-1.5],[1,0],[2,.78],[2,-.78],[3,1.62],[3,-1.62],[3,0],[4,.85],[4,-.85]];
 function shadow(p){const m=new T.Mesh(shadow.g??=new T.CircleGeometry(.42,20).rotateX(-Math.PI/2),shadow.m??=new T.MeshBasicMaterial({color:'#0a0420',transparent:true,opacity:.42,depthWrite:false}));m.position.set(p[0],p[1]+.012,p[2]);m.renderOrder=1;scene.add(m);return m}
-function mkLead(){if(lead)scene.remove(lead.g);lead=new Dancer(D[G.ch],{lod:0,pal:0,refl:true});scene.add(lead.g);lead.face(0)}
-function mkCrew(){crew.forEach(c=>{scene.remove(c.g);scene.remove(c.sd)});crew=SLOT.map(([st,x],i)=>{const [y,z]=stepPos(st);const c=new Dancer(D[(i+(G.ch?0:1)+(i>>1))%2],{lod:1,pal:1+(i*3+1)%4,refl:i<2,outline:i<7});c.g.position.set(x,y,z);c.g.visible=false;c.on=false;c.delay=.05+.055*(st+1);c.row=st;c.sd=shadow([x,y,z]);c.sd.visible=false;scene.add(c.g);c.ph=0;return c})}
+function mkLead(){if(lead)scene.remove(lead.g);lead=new Dancer(D[G.ch],{lod:0,pal:0,refl:true});scene.add(lead.g);lead.face(0);ghosts?.dispose();ghosts=new Ghosts(scene,D[G.ch],4)}
+// 1段目の2人は 主役でない おじさん・トレーナー（どちらかが主役のときは リコかガクが入る）
+const castOf=i=>{const q=[2,3].filter(k=>k!==G.ch),s=i===2?q[0]:i===3?q[1]:undefined;return s??(i+(G.ch===1?0:1)+(i>>1))%2};
+function mkCrew(){crew.forEach(c=>{scene.remove(c.g);scene.remove(c.sd)});crew=SLOT.map(([st,x],i)=>{const [y,z]=stepPos(st);const c=new Dancer(D[castOf(i)],{lod:1,pal:1+(i*3+1)%4,refl:i<2,outline:i<7});c.g.position.set(x,y,z);c.g.scale.setScalar(.01);c.g.visible=false;c.on=false;c.delay=.05+.055*(st+1);c.row=st;c.sd=shadow([x,y,z]);c.sd.visible=false;scene.add(c.g);c.ph=0;return c})}
 /* ---------- 曲 ---------- */
 const spb=()=>60/(G.D?.bpm||110);
 async function getSong(i){return G.data[i]??=await(await fetch(`music/${SONGS[i].id}.json`)).json()}
@@ -112,7 +114,7 @@ function tick(dt){G.tm=(G.tm||0)+dt;const m=G.mode;if(m==='load')return;
  const bf=b-Math.floor(b);if(m==='play'||G.pre){const K=G.D.kicks;while(G.kp<K.length&&K[G.kp]<=b){G.kp++;U.kick.value=1}}else if(bf<dt*2.2)U.kick.value=1;U.kick.value*=Math.exp(-dt*7.5);
  U.en.value+=((G.en||.3)-U.en.value)*Math.min(1,dt*5);U.lv.value+=((G.lv||0)-U.lv.value)*Math.min(1,dt*2.2);LT.rimK.value=.55+.75*U.kick.value*U.en.value;
  if(m!=='pause'){const ld=lead;ld.update(dt,b,S);if(G.fb&&b>G.fb){ld.face(G.combo>12?1:0);G.fb=0}
-  for(const c of crew)if(c.g.visible){if(!c.on){continue}const u=cl((b-c.jb)/.35);const e=1+2.2*(u-1)**3+1.2*(u-1)**2;c.g.scale.setScalar(Math.max(.01,e));c.gt=ld.gt;c.amp=ld.amp;c.spin=ld.spin!=null?ld.spin*.8:null;c.hold=ld.hold;c.update(dt,b,S)}
+  for(const c of crew)if(c.g.visible){if(!c.on){continue}const u=cl((b-c.jb)/.35);const e=1+2.2*(u-1)**3+1.2*(u-1)**2;c.g.scale.setScalar(Math.max(.01,e)*c.size);c.gt=ld.gt;c.amp=ld.amp;c.spin=ld.spin!=null?ld.spin*.8:null;c.hold=ld.hold;c.update(dt,b,S)}
   ghosts.update(dt);if(G.gh){G.gh=G.gh.map(x=>x-dt*2);if(G.gh[0]<=0){ghosts.emit(ld,col.set(ribs[0].col),.7);G.gh.shift();if(!G.gh.length)G.gh=null}}
   world.update(dt,b);ribs[0].add(ld.ends.L,dt,cam);ribs[1].add(ld.ends.R,dt,cam);ribs[2].add(ld.ends.lf,dt,cam);ribs[3].add(ld.ends.rf,dt,cam)}
  G.flash*=Math.exp(-dt*5);camera(dt,b);post.render(scene,cam,{flash:G.flash,bloom:.10+.16*U.en.value+.10*U.kick.value*U.en.value,ab:G.punch>.9&&!calm?.004*G.punch:0});overlay(b,dt)}
@@ -171,7 +173,7 @@ function howDraw(b,r){const t=b-G.h0,p=G.page,u=1-(t/2-Math.floor(t/2));if(p<2){
 function setLook(i){world.setLook(i);const L=LOOKS[i];LT.lit.value.setRGB(...L.lit);LT.sh.value.setRGB(...L.sh);LT.rimA.value.set(L.rim[0]);LT.rimB.value.set(L.rim[1])}
 const stopPre=()=>{if(G.pre){A.stop();G.pre=false}clearTimeout(G.pt)};
 function title(){stopPre();A.stop();G.mode='title';B.dataset.mode='title';lead.hold=null;lead.spin=null;lead.mv=null;lead.yaw=0;G.words=[];G.pops=[];G.cnt={};G.titleT=0;crew.forEach((c,i)=>{c.on=i<9;c.ev=[];c.jb=-99;c.hold=null;c.mv=null;c.spin=null;c.g.visible=c.sd.visible=c.on;c.face(i%3?0:1)});G.crewN=9;ui()}
-function ui(){SONGS.forEach((s,i)=>{const e=$('#s'+i);e.classList.toggle('on',i===G.song);e.setAttribute('aria-pressed',i===G.song);const st=mem.get('best.'+s.id+'.'+G.lvl,null);e.querySelector('.st').textContent=st?'★'.repeat(st.s)+'☆'.repeat(3-st.s):'';});[0,1,2].forEach(i=>{$('#l'+i).classList.toggle('on',i===G.lvl);$('#l'+i).setAttribute('aria-pressed',i===G.lvl)});$('#chn').textContent=G.ch?'ガク':'リコ';setLook(G.song)}
+function ui(){SONGS.forEach((s,i)=>{const e=$('#s'+i);e.classList.toggle('on',i===G.song);e.setAttribute('aria-pressed',i===G.song);const st=mem.get('best.'+s.id+'.'+G.lvl,null);e.querySelector('.st').textContent=st?'★'.repeat(st.s)+'☆'.repeat(3-st.s):'';});[0,1,2].forEach(i=>{$('#l'+i).classList.toggle('on',i===G.lvl);$('#l'+i).setAttribute('aria-pressed',i===G.lvl)});$('#chn').textContent=CAST[G.ch].n;setLook(G.song)}
 async function selSong(i){const same=G.song===i&&G.pre;G.song=i;mem.set('song',i);ui();G.flash=.25;if(same)return;stopPre();const my=G.tok=(G.tok||0)+1;try{G.D=await getSong(i);await A.init();await A.load(SONGS[i].id,G.D);if(my!==G.tok||G.mode!=='title')return;A.fade(0,.001);A.gain('base',1);A.gain('lead',1);A.gain('rich',1);A.play(16*4*spb(),1);A.fade(.75,.15);G.pre=true;G.kp=0;G.pt=setTimeout(()=>{A.fade(0,.4);G.pt=setTimeout(()=>{stopPre()},1400)},16000*(120/G.D.bpm))}catch(e){}}
 async function start(){if(G.busy)return;G.busy=true;const go=$('#go');G.tok=(G.tok||0)+1;const old=go.innerHTML;go.innerHTML='<span>よみこみ中…</span>';$('#err').textContent='';try{stopPre();const i=G.song;G.D=await getSong(i);await A.init();await A.load(SONGS[i].id,G.D);if(!mem.get('seen',false)){go.innerHTML=old;G.busy=false;mem.set('seen',true)}
   setLook(i);reset();hudN();G.mode='play';B.dataset.mode='play';A.fade(1,.01);A.gain('base',1);A.gain('lead',1);A.gain('rich',.35);G.rg=-1;A.play(-.9,1);G.sec='I';G.cut=true;try{G.wl=await navigator.wakeLock?.request('screen')}catch{}}catch(e){console.error(e);$('#err').textContent='曲を よみこめませんでした。もういちど おしてください';if(G.mode!=='title')title()}go.innerHTML=old;G.busy=false}
@@ -187,8 +189,8 @@ function calTap(ts){A.sync();const t=ts/1000+A.o-cal.t0-A.lat;let e=t-Math.round
 const on=(s,f)=>$(s).addEventListener('click',e=>{f(e)});
 SONGS.forEach((s,i)=>on('#s'+i,()=>selSong(i)));[0,1,2].forEach(i=>on('#l'+i,()=>{G.lvl=i;mem.set('lvl',i);ui()}));
 on('#go',start);on('#hw',()=>openHow('title'));on('#cl',openCal);on('#cx',()=>{clearInterval(cal.iv);title()});on('#pz',pause);on('#re',resume);on('#rr',()=>{title();start()});on('#qt',title);on('#ag',()=>{title();start()});on('#bk',title);
-on('#chb',()=>{G.ch^=1;mem.set('ch',G.ch);mkLead();mkCrew();const p=G.pre;title();lead.play(MV.U[0],G.b);G.flash=.25;world.spark(V.set(0,1,0),col.set(COL.U),40,3.5)});
+on('#chb',()=>{G.ch=(G.ch+1)%CAST.length;mem.set('ch',G.ch);mkLead();mkCrew();const p=G.pre;title();lead.play(MV.U[0],G.b);G.flash=.25;world.spark(V.set(0,1,0),col.set(COL.U),40,3.5)});
 on('#hn',()=>{if(G.page<3)page(G.page+1);else{mem.set('seen',true);title()}});on('#hb',()=>page(Math.max(0,G.page-1)));on('#hs',()=>{mem.set('seen',true);title()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G.mode==='play')pause();else if(G.mode==='title')stopPre()}});
 /* ---------- はじまり ---------- */
-(async()=>{D=await Promise.all([loadDancer('riko'),loadDancer('gaku')]);await Promise.all([document.fonts.load('30px Dela','キメ'),document.fonts.load('20px Biz','あ')]).catch(()=>{});ghosts=new Ghosts(scene,D[0],4);ribs=[0,1,2,3].map(()=>new Ribbon(scene));mkLead();mkCrew();G.D=await getSong(G.song).catch(()=>null);crew.forEach(c=>c.g.visible=true);world.sets.forEach(s=>s.visible=true);R.compile(scene,cam);G.cut=true;if(mem.get('seen',false))title();else openHow('first');requestAnimationFrame(frame);if(TEST)window.G=Object.assign(G,{tick,A,world,U,ld:()=>lead,crew:()=>crew,press,circle,title,start,openHow,page,result,reset,getSong,scene,cam,setLook,R,mkLead,mkCrew,T,post,size,tpos,Dancer,D3:D,MV})})();
+(async()=>{D=await Promise.all(CAST.map(c=>loadDancer(c.id)));await Promise.all([document.fonts.load('30px Dela','キメ'),document.fonts.load('20px Biz','あ')]).catch(()=>{});ribs=[0,1,2,3].map(()=>new Ribbon(scene));mkLead();mkCrew();G.D=await getSong(G.song).catch(()=>null);crew.forEach(c=>c.g.visible=true);world.sets.forEach(s=>s.visible=true);R.compile(scene,cam);G.cut=true;if(mem.get('seen',false))title();else openHow('first');requestAnimationFrame(frame);if(TEST)window.G=Object.assign(G,{tick,A,world,U,ld:()=>lead,crew:()=>crew,press,circle,title,start,openHow,page,result,reset,getSong,scene,cam,setLook,R,mkLead,mkCrew,T,post,size,tpos,Dancer,D3:D,MV})})();
