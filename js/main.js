@@ -2,7 +2,7 @@ import * as T from '../lib/three.js';
 import {World,Ribbon,U,LOOKS,stepPos} from './world.js';
 import {Post} from './post.js';
 import {A} from './audio.js';
-import {loadDancer,Dancer,Ghosts,L as LT,CAST} from './dancer.js?v=20261229a';
+import {loadDancer,Dancer,Ghosts,L as LT,CAST} from './dancer.js?v=20261231a';
 import {MV,mirMove} from './moves.js';
 import {hud,hudSize} from './hud.js';
 import {INK,COL,SONGS} from './theme.js';
@@ -24,10 +24,10 @@ const V=new T.Vector3(),col=new T.Color();
 let D=[],lead,crew=[],ghosts,ribs=[];
 const SLOT=[[-1,1.18],[-1,-1.18],[0,.72],[0,-.72],[1,1.5],[1,-1.5],[1,0],[2,.78],[2,-.78],[3,1.62],[3,-1.62],[3,0],[4,.85],[4,-.85]];
 function shadow(p){const m=new T.Mesh(shadow.g??=new T.CircleGeometry(.42,20).rotateX(-Math.PI/2),shadow.m??=new T.MeshBasicMaterial({color:'#0a0420',transparent:true,opacity:.42,depthWrite:false}));m.position.set(p[0],p[1]+.012,p[2]);m.renderOrder=1;scene.add(m);return m}
-function mkLead(){if(lead)scene.remove(lead.g);lead=new Dancer(D[G.ch],{lod:0,pal:0,refl:true});scene.add(lead.g);lead.face(0);ghosts?.dispose();ghosts=new Ghosts(scene,D[G.ch],4)}
-// 1段目の2人は 主役でない おじさん・トレーナー（どちらかが主役のときは リコかガクが入る）
-const castOf=i=>{const q=[2,3].filter(k=>k!==G.ch),s=i===2?q[0]:i===3?q[1]:undefined;return s??(i+(G.ch===1?0:1)+(i>>1))%2};
-function mkCrew(){crew.forEach(c=>{scene.remove(c.g);scene.remove(c.sd)});crew=SLOT.map(([st,x],i)=>{const [y,z]=stepPos(st);const c=new Dancer(D[castOf(i)],{lod:1,pal:1+(i*3+1)%4,refl:i<2,outline:i<7});c.g.position.set(x,y,z);c.g.scale.setScalar(.01);c.g.visible=false;c.on=false;c.delay=.05+.055*(st+1);c.row=st;c.sd=shadow([x,y,z]);c.sd.visible=false;scene.add(c.g);c.ph=0;return c})}
+function mkLead(){if(lead){scene.remove(lead.g);lead.skel.dispose()}lead=new Dancer(D[G.ch],{lod:0,pal:0,refl:true});scene.add(lead.g);lead.face(0);ghosts?.dispose();ghosts=new Ghosts(scene,D[G.ch],4)}
+// 1〜2段目には 主役でない5人（リコとガクいがい）が立つ。まだ読みこみ中の人の場所は リコかガクが入る
+const GUEST=[2,3,6,4,5],castOf=i=>{const s=[2,3,4,5,6].filter(k=>k!==G.ch)[GUEST.indexOf(i)];return s&&D[s]?s:(i+(G.ch===1?0:1)+(i>>1))%2};
+function mkCrew(){G.late=false;crew.forEach(c=>{scene.remove(c.g);scene.remove(c.sd);c.skel.dispose()});crew=SLOT.map(([st,x],i)=>{const [y,z]=stepPos(st);const c=new Dancer(D[castOf(i)],{lod:1,pal:1+(i*3+1)%4,refl:i<2,outline:i<7});c.g.position.set(x,y,z);c.g.scale.setScalar(.01);c.g.visible=false;c.on=false;c.delay=.05+.055*(st+1);c.row=st;c.sd=shadow([x,y,z]);c.sd.visible=false;scene.add(c.g);c.ph=0;return c})}
 /* ---------- 曲 ---------- */
 const spb=()=>60/(G.D?.bpm||110);
 async function getSong(i){return G.data[i]??=await(await fetch(`music/${SONGS[i].id}.json`)).json()}
@@ -172,8 +172,9 @@ function howDraw(b,r){const t=b-G.h0,p=G.page,u=1-(t/2-Math.floor(t/2));if(p<2){
 /* ---------- 画面 ---------- */
 function setLook(i){world.setLook(i);const L=LOOKS[i];LT.lit.value.setRGB(...L.lit);LT.sh.value.setRGB(...L.sh);LT.rimA.value.set(L.rim[0]);LT.rimB.value.set(L.rim[1])}
 const stopPre=()=>{if(G.pre){A.stop();G.pre=false}clearTimeout(G.pt)};
-function title(){stopPre();A.stop();G.mode='title';B.dataset.mode='title';lead.hold=null;lead.spin=null;lead.mv=null;lead.yaw=0;G.words=[];G.pops=[];G.cnt={};G.titleT=0;crew.forEach((c,i)=>{c.on=i<9;c.ev=[];c.jb=-99;c.hold=null;c.mv=null;c.spin=null;c.g.visible=c.sd.visible=c.on;c.face(i%3?0:1)});G.crewN=9;ui()}
-function ui(){SONGS.forEach((s,i)=>{const e=$('#s'+i);e.classList.toggle('on',i===G.song);e.setAttribute('aria-pressed',i===G.song);const st=mem.get('best.'+s.id+'.'+G.lvl,null);e.querySelector('.st').textContent=st?'★'.repeat(st.s)+'☆'.repeat(3-st.s):'';});[0,1,2].forEach(i=>{$('#l'+i).classList.toggle('on',i===G.lvl);$('#l'+i).setAttribute('aria-pressed',i===G.lvl)});$('#chn').textContent=CAST[G.ch].n;setLook(G.song)}
+function title(){stopPre();A.stop();pick7(false);if(G.late)mkCrew();G.mode='title';B.dataset.mode='title';lead.hold=null;lead.spin=null;lead.mv=null;lead.yaw=0;G.words=[];G.pops=[];G.cnt={};G.titleT=0;crewTitle();ui()}
+function crewTitle(){crew.forEach((c,i)=>{c.on=i<9;c.ev=[];c.jb=-99;c.hold=null;c.mv=null;c.spin=null;c.g.visible=c.sd.visible=c.on;c.face(i%3?0:1)});G.crewN=9}
+function ui(){SONGS.forEach((s,i)=>{const e=$('#s'+i);e.classList.toggle('on',i===G.song);e.setAttribute('aria-pressed',i===G.song);const st=mem.get('best.'+s.id+'.'+G.lvl,null);e.querySelector('.st').textContent=st?'★'.repeat(st.s)+'☆'.repeat(3-st.s):'';});[0,1,2].forEach(i=>{$('#l'+i).classList.toggle('on',i===G.lvl);$('#l'+i).setAttribute('aria-pressed',i===G.lvl)});$('#chn').textContent=CAST[G.ch].n;CAST.forEach((c,i)=>{const e=$('#c'+i);e.classList.toggle('on',i===G.ch);e.setAttribute('aria-pressed',i===G.ch)});setLook(G.song)}
 async function selSong(i){const same=G.song===i&&G.pre;G.song=i;mem.set('song',i);ui();G.flash=.25;if(same)return;stopPre();const my=G.tok=(G.tok||0)+1;try{G.D=await getSong(i);await A.init();await A.load(SONGS[i].id,G.D);if(my!==G.tok||G.mode!=='title')return;A.fade(0,.001);A.gain('base',1);A.gain('lead',1);A.gain('rich',1);A.play(16*4*spb(),1);A.fade(.75,.15);G.pre=true;G.kp=0;G.pt=setTimeout(()=>{A.fade(0,.4);G.pt=setTimeout(()=>{stopPre()},1400)},16000*(120/G.D.bpm))}catch(e){}}
 async function start(){if(G.busy)return;G.busy=true;const go=$('#go');G.tok=(G.tok||0)+1;const old=go.innerHTML;go.innerHTML='<span>よみこみ中…</span>';$('#err').textContent='';try{stopPre();const i=G.song;G.D=await getSong(i);await A.init();await A.load(SONGS[i].id,G.D);if(!mem.get('seen',false)){go.innerHTML=old;G.busy=false;mem.set('seen',true)}
   setLook(i);reset();hudN();G.mode='play';B.dataset.mode='play';A.fade(1,.01);A.gain('base',1);A.gain('lead',1);A.gain('rich',.35);G.rg=-1;A.play(-.9,1);G.sec='I';G.cut=true;try{G.wl=await navigator.wakeLock?.request('screen')}catch{}}catch(e){console.error(e);$('#err').textContent='曲を よみこめませんでした。もういちど おしてください';if(G.mode!=='title')title()}go.innerHTML=old;G.busy=false}
@@ -189,8 +190,15 @@ function calTap(ts){A.sync();const t=ts/1000+A.o-cal.t0-A.lat;let e=t-Math.round
 const on=(s,f)=>$(s).addEventListener('click',e=>{f(e)});
 SONGS.forEach((s,i)=>on('#s'+i,()=>selSong(i)));[0,1,2].forEach(i=>on('#l'+i,()=>{G.lvl=i;mem.set('lvl',i);ui()}));
 on('#go',start);on('#hw',()=>openHow('title'));on('#cl',openCal);on('#cx',()=>{clearInterval(cal.iv);title()});on('#pz',pause);on('#re',resume);on('#rr',()=>{title();start()});on('#qt',title);on('#ag',()=>{title();start()});on('#bk',title);
-on('#chb',()=>{G.ch=(G.ch+1)%CAST.length;mem.set('ch',G.ch);mkLead();mkCrew();const p=G.pre;title();lead.play(MV.U[0],G.b);G.flash=.25;world.spark(V.set(0,1,0),col.set(COL.U),40,3.5)});
+// 主役を えらぶ
+function pick7(o){for(const e of['#title','#title .bt'])$(e).classList.toggle('pk',!!o)}
+$('#cast .g').innerHTML=CAST.map((c,i)=>`<button id="c${i}"><img src="assets/icon_${c.id}.webp" alt="" width="72" height="72" loading="lazy"><b>${c.n}</b></button>`).join('');
+on('#chb',()=>pick7(true));on('#cok',()=>pick7(false));
+async function choose(i){const my=G.ct=(G.ct||0)+1;if(!D[i]){const e=$('#c'+i);e.classList.add('wait');try{D[i]=await loadDancer(CAST[i].id)}catch{$('#ce').textContent='よみこめませんでした。もういちど おしてください';return}finally{e.classList.remove('wait')}}if(my!==G.ct||G.mode!=='title')return;$('#ce').textContent='';G.ch=i;mem.set('ch',i);mkLead();mkCrew();title();pick7(true);lead.play(MV.U[0],G.b);G.flash=.25;world.spark(V.set(0,1,0),col.set(COL.U),40,3.5)}
+CAST.forEach((c,i)=>on('#c'+i,()=>choose(i)));
 on('#hn',()=>{if(G.page<3)page(G.page+1);else{mem.set('seen',true);title()}});on('#hb',()=>page(Math.max(0,G.page-1)));on('#hs',()=>{mem.set('seen',true);title()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G.mode==='play')pause();else if(G.mode==='title')stopPre()}});
 /* ---------- はじまり ---------- */
-(async()=>{D=await Promise.all(CAST.map(c=>loadDancer(c.id)));await Promise.all([document.fonts.load('30px Dela','キメ'),document.fonts.load('20px Biz','あ')]).catch(()=>{});ribs=[0,1,2,3].map(()=>new Ribbon(scene));mkLead();mkCrew();G.D=await getSong(G.song).catch(()=>null);crew.forEach(c=>c.g.visible=true);world.sets.forEach(s=>s.visible=true);R.compile(scene,cam);G.cut=true;if(mem.get('seen',false))title();else openHow('first');requestAnimationFrame(frame);if(TEST)window.G=Object.assign(G,{tick,A,world,U,ld:()=>lead,crew:()=>crew,press,circle,title,start,openHow,page,result,reset,getSong,scene,cam,setLook,R,mkLead,mkCrew,T,post,size,tpos,Dancer,D3:D,MV})})();
+(async()=>{// はじめは リコ・ガク・いまの主役だけ。ほかの人は 画面が出てから 1人ずつ読みこむ
+D=[];await Promise.all([0,1].map(async i=>{D[i]=await loadDancer(CAST[i].id)}));if(!D[G.ch])try{D[G.ch]=await loadDancer(CAST[G.ch].id)}catch{G.ch=0}
+await Promise.all([document.fonts.load('30px Dela','キメ'),document.fonts.load('20px Biz','あ')]).catch(()=>{});ribs=[0,1,2,3].map(()=>new Ribbon(scene));mkLead();mkCrew();G.D=await getSong(G.song).catch(()=>null);crew.forEach(c=>c.g.visible=true);world.sets.forEach(s=>s.visible=true);R.compile(scene,cam);G.cut=true;if(mem.get('seen',false))title();else openHow('first');requestAnimationFrame(frame);(async()=>{for(let i=2;i<CAST.length;i++)if(!D[i])try{D[i]=await loadDancer(CAST[i].id)}catch{}G.late=true;if(G.mode==='title'){mkCrew();crewTitle()}G.all=true})();if(TEST)window.G=Object.assign(G,{tick,A,world,U,ld:()=>lead,crew:()=>crew,press,circle,title,start,openHow,page,result,reset,getSong,scene,cam,setLook,R,mkLead,mkCrew,T,post,size,tpos,Dancer,D3:D,MV})})();

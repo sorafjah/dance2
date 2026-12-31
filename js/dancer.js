@@ -16,9 +16,9 @@ gaku:[
  pal('#a8683f','#17121f','#f5f0ff','#7a5cff','#222','#3b2b8a','#40f0c8','#7a5cff','#ffffff','#ffc21f','#fff0a0','#2a1c5a'),
  pal('#ffdcc6','#5c3a2a','#5a8cff','#ffffff','#222','#1f2a50','#ff7ab0','#ff7ab0','#ffffff','#ffffff','#ffc6e0','#20264e'),
  pal('#d9925f','#3b2140','#ffab2e','#c43a1a','#222','#3a2030','#ffe9b0','#2a2342','#ffffff','#27c06a','#c6ffd0','#2a1420')]};
-PALS.ojisan=PALS.trainer=PALS.riko;
+for(const k of['ojisan','trainer','parka','jersey','shirt'])PALS[k]=PALS.riko;
 // 主役の 名前・画面での大きさ・ふちの光（リコ・ガクと 背をそろえる）
-export const CAST=[{id:'riko',n:'リコ'},{id:'gaku',n:'ガク'},{id:'ojisan',n:'おじさん',size:1.1,rim:1.25},{id:'trainer',n:'トレーナー',size:1.08}];
+export const CAST=[{id:'riko',n:'リコ'},{id:'gaku',n:'ガク'},{id:'ojisan',n:'スーツ',size:1.1,rim:1.25},{id:'trainer',n:'トレーナー',size:1.08},{id:'parka',n:'パーカー',size:1.02},{id:'jersey',n:'ジャージ',size:.98},{id:'shirt',n:'ワイシャツ',size:1.1}];
 /* ---------- 見た目（トゥーン） ---------- */
 export const L={key:{value:new T.Vector3(.35,.75,.6).normalize()},lit:{value:new T.Color(1,1,1)},sh:{value:new T.Color(.45,.4,.8)},rimA:{value:new T.Color(.2,.9,1)},rimB:{value:new T.Color(1,.2,.7)},rimK:{value:1},amb:{value:1}};
 // 骨の行列に 立ち位置と大きさが もう入っているので、modelMatrix は かけない（かけると 位置が2倍になって 階段からうく）
@@ -33,7 +33,7 @@ void main(){vec3 transformed=position;
 #include <skinnormal_vertex>
 #include <skinning_vertex>
 vec3 n=normalize(objectNormal);vec4 w=vec4(transformed,1.);vI=int(pid+.5);vU=fuv;
-${o?'float d=length(cameraPosition-w.xyz);w.xyz+=n*(vI==5&&tx>.5?0.:ow)*(.35+d*.17);':''}
+${o?'float d=length(cameraPosition-w.xyz);w.xyz+=n*(vI==5&&tx>.5?0.:ow)*(.35+d*.17);if(tx>.5)w.xyz+=(w.xyz-cameraPosition)/d*.013;':''}
 if(refl>.5){w.y=-w.y;n.y=-n.y;}
 vN=n;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS=`precision highp float;varying vec3 vN,vP;varying vec2 vU;flat varying int vI;uniform vec3 pal[12];uniform sampler2D face;uniform vec2 fo;uniform vec3 key,lit,sh,rimA,rimB;uniform float rimK,amb,refl,glow,dim,tx,rm;
@@ -52,8 +52,10 @@ gl_FragColor=vec4(o,1.);}`;
 const FO=`uniform vec3 oc;uniform float refl;void main(){gl_FragColor=vec4(oc,1.);}`;
 const GH=`varying vec3 vN,vP;uniform vec3 gc;uniform float ga;void main(){vec3 v=normalize(cameraPosition-vP);float f=1.-abs(dot(normalize(vN),v));gl_FragColor=vec4(gc*(.25+1.1*f*f)*ga,1.);}`;
 const DATA={};
-export async function loadDancer(name,url='assets/'){if(DATA[name])return DATA[name];
- const ab=await(await fetch(url+name+'.bin')).arrayBuffer(),n=new DataView(ab).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,4,n))),o=4+n;
+const JOBS={};
+export const loadDancer=(name)=>JOBS[name]??=load1(name).catch(e=>{delete JOBS[name];throw e});
+async function load1(name,url='assets/'){
+ const rs=await fetch(url+name+'.bin');if(!rs.ok)throw Error(name);const ab=await rs.arrayBuffer(),n=new DataView(ab).getUint32(0,true),M=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,4,n))),o=4+n;
  const geos=M.lods.map(l=>{const g=new T.BufferGeometry(),A=(C,k,c,it,nz)=>new T.BufferAttribute(new C(ab.slice(o+l[k],o+l[k]+c*it*C.BYTES_PER_ELEMENT)),it,nz);
   const p=new Int16Array(ab.slice(o+l.pos,o+l.pos+l.nv*6)),fp=new Float32Array(p.length);for(let i=0;i<p.length;i++)fp[i]=p[i]/16000;g.setAttribute('position',new T.BufferAttribute(fp,3));
   const q=new Int16Array(ab.slice(o+l.uv,o+l.uv+l.nv*4)),fq=new Float32Array(q.length);for(let i=0;i<q.length;i++)fq[i]=q[i]/16000;g.setAttribute('fuv',new T.BufferAttribute(fq,2));
@@ -83,7 +85,7 @@ export class Dancer{
   this.hair=[0,1,2,3].map(()=>({p:v3(),o:v3()}));this.hasHair=D.name==='riko'||!!D.tip;this.f2=['L','R'].map(s=>this.id['fing2'+s]);this.coat=this.id.coatFL!==undefined;this.hInit=false;this.ends={L:v3(),R:v3(),lf:v3(),rf:v3(),c:v3(),h:v3()};
   this.C=['L','R'].map(s=>{const r=this.rest,i=this.id,S=r[i['arm'+s]],E=r[i['fore'+s]],W=r[i['hand'+s]],H=r[i['leg'+s]],K=r[i['shin'+s]],F=r[i['foot'+s]];
    const ad=W.clone().sub(S).normalize(),an=v3().crossVectors(ad,new T.Vector3(0,0,-1)),ld=new T.Vector3(0,-1,0),ln=v3().crossVectors(ld,new T.Vector3(0,0,1));
-   return{s,la:E.distanceTo(S),lb:W.distanceTo(E),l1:K.distanceTo(H),l2:F.distanceTo(K),arq:basis(q4(),ad,an).invert(),lq1:basis(q4(),K.clone().sub(H),ln).invert(),lq2:basis(q4(),F.clone().sub(K),ln).invert(),ad}});
+   return{s,sx:Math.abs(S.x),la:E.distanceTo(S),lb:W.distanceTo(E),l1:K.distanceTo(H),l2:F.distanceTo(K),arq:basis(q4(),ad,an).invert(),lq1:basis(q4(),K.clone().sub(H),ln).invert(),lq2:basis(q4(),F.clone().sub(K),ln).invert(),ad}});
  }
  set pal(i){this.u.pal.value=PALS[this.D.name][i]}
  face(i){this.u.fo.value.set((i%2)*.5,i<2?.5:0)}
@@ -122,7 +124,10 @@ export class Dancer{
   // うで
   this.C.forEach((C,k)=>{const n=C.s,o=k?23:14,sg=k?-1:1,ci=id['clav'+n],ai=id['arm'+n],fi=ai+1,hi=ai+2,gi=ai+3;const sh=x[12+k];eu(q4_1,0,0,sg*(sh*.45+Math.max(0,x[o+1])*.22));wq[ci].copy(wq[2]).multiply(q4_1);off(ci,2);off(ai,ci);
    const AL=C.la+C.lb;A1.set(x[o],x[o+1],x[o+2]);let l=A1.length();const mx=.992;if(l>mx)A1.multiplyScalar(mx/l);if(l<.3)A1.multiplyScalar(.3/(l||1));
-   A1.multiplyScalar(AL).applyQuaternion(wq[2]);const d=A1.length();A2.copy(A1).divideScalar(d);A3.set(x[o+3],x[o+4],x[o+5]).applyQuaternion(wq[2]);A3.addScaledVector(A2,-A3.dot(A2)).normalize();
+   A1.multiplyScalar(AL);
+   // 肩はばと うでの長さが ちがっても、両手を合わせる位置は リコと同じにする
+   {const u=sg*x[o],w=1-Math.min(1,Math.max(0,u/.6));A1.x+=sg*w*((.155+u*.485)-(C.sx+u*AL))}
+   A1.applyQuaternion(wq[2]);const d=A1.length();A2.copy(A1).divideScalar(d);A3.set(x[o+3],x[o+4],x[o+5]).applyQuaternion(wq[2]);A3.addScaledVector(A2,-A3.dot(A2)).normalize();
    const ca=(C.la*C.la+d*d-C.lb*C.lb)/(2*C.la*d),a=Math.acos(Math.min(1,Math.max(-1,ca)));A4.copy(A2).multiplyScalar(Math.cos(a)).addScaledVector(A3,Math.sin(a));   // 上腕の向き
    A5.crossVectors(A2,A3);basis(wq[ai],A4,A5).multiply(C.arq);wp[fi].copy(wp[ai]).addScaledVector(A4,C.la);A4.copy(wp[ai]).add(A1).sub(wp[fi]).normalize();basis(wq[fi],A4,A5).multiply(C.arq);wp[hi].copy(wp[fi]).addScaledVector(A4,C.lb);
    // 手首: ひねり・まげ

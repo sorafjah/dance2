@@ -42,3 +42,9 @@ h1 i{font-style:normal;color:#fff;-webkit-text-stroke:.17em var(--ink);paint-ord
 .bt{grid-template-columns:minmax(0,1fr)}.songs{grid-template-columns:repeat(3,minmax(0,1fr))}.seg{min-width:0}
 @media(max-width:350px),(orientation:landscape) and (max-height:430px){#chb{padding:2px 6px;min-width:76px}#chn{font-size:14px}.seg button{font-size:12px}}
 @media(orientation:landscape) and (max-height:430px){.bt{padding-left:30px}.seg{grid-template-columns:1.3fr 1.3fr .8fr}}
+/* 主役を えらぶ */
+#cast{display:none}.bt.pk>*{display:none}.bt.pk #cast{display:grid;gap:10px}#cast h2{text-align:center;font-size:20px}#cast .g{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#cast .g button{width:calc(25% - 6px);max-width:120px;padding:4px 0 5px;background:#2a1747;border-color:#2a1747;display:grid;justify-items:center;gap:2px;line-height:1.2;font-size:min(3.5vw,14px)}#cast .g img{width:min(100% - 8px,72px);height:auto;aspect-ratio:1;border-radius:9px;background:#5a3a96}#cast .g .on{border-color:#fff;background:#ff3f8f}#cast .g .wait{opacity:.5}#ce{text-align:center;font-size:14px;color:#ffd0dc}#ce:empty{display:none}
+@media(orientation:landscape){#cast .g button{font-size:min(1.7vw,14px)}}
+@media(orientation:landscape) and (max-height:430px){.bt.pk #cast{gap:6px}#cast h2{font-size:16px}#cast .g{gap:6px}#cast .g button{width:calc(25% - 5px)}#cast .g img{width:46px}}
+@media(orientation:portrait){#title.pk header{display:none}}@media(orientation:portrait) and (min-width:700px){#cast .g button{width:calc(14.28% - 7px)}}
